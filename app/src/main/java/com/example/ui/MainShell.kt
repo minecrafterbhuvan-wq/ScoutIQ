@@ -1,5 +1,8 @@
 package com.example.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -237,6 +240,11 @@ private fun AuthenticatedShell(
         navController.navigate("team_detail/$season/$number")
     }
 
+    fun askCopilot(prompt: String) {
+        navigateTopTab(ROUTE_COPILOT)
+        viewModel.sendCopilotMessage(prompt)
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
 
@@ -335,7 +343,11 @@ private fun AuthenticatedShell(
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     NavHost(
                         navController = navController,
-                        startDestination = ROUTE_EVENTS
+                        startDestination = ROUTE_EVENTS,
+                        enterTransition = { fadeIn(animationSpec = tween(180)) },
+                        exitTransition = { fadeOut(animationSpec = tween(140)) },
+                        popEnterTransition = { fadeIn(animationSpec = tween(180)) },
+                        popExitTransition = { fadeOut(animationSpec = tween(140)) }
                     ) {
                         composable(ROUTE_EVENTS) {
                             CompetitionsScreen(
@@ -383,6 +395,7 @@ private fun AuthenticatedShell(
                                 teamBState = compareTeamB,
                                 verdictState = compareVerdictState,
                                 onLoadTeam = viewModel::loadCompareTeam,
+                                onSwapTeams = viewModel::swapCompareTeams,
                                 onRunVerdict = viewModel::runGeminiComparison
                             )
                         }
@@ -413,7 +426,9 @@ private fun AuthenticatedShell(
                                 trackedEventCount = trackedEventsList.size,
                                 starredTeamCount = starredTeamsList.size,
                                 noteCount = notesList.size,
-                                onSendMessage = viewModel::sendCopilotMessage
+                                onSendMessage = viewModel::sendCopilotMessage,
+                                onCancelStream = viewModel::cancelCopilotStream,
+                                onClearChat = viewModel::clearCopilotChat
                             )
                         }
 
@@ -434,11 +449,12 @@ private fun AuthenticatedShell(
                                 isTracked = "${s}_$code" in trackedEventKeys,
                                 starredTeamNumbers = starredTeamNumbers,
                                 onBack = { navController.popBackStack() },
-                                onRetry = { viewModel.loadEventDetail(s, code) },
+                                onRetry = { viewModel.loadEventDetail(s, code, forceRefresh = true) },
                                 onToggleTrack = viewModel::toggleTrackEvent,
                                 onTeamClick = { num -> openTeamDetail(s, num) },
                                 onToggleStarTeam = viewModel::toggleStarTeam,
-                                onGenerateAlliancePlan = viewModel::generateEventAlliancePlan
+                                onGenerateAlliancePlan = viewModel::generateEventAlliancePlan,
+                                onAskCopilot = ::askCopilot
                             )
                         }
 
@@ -459,7 +475,7 @@ private fun AuthenticatedShell(
                                 teamNotes = notesList.filter { it.teamNumber == num.toLong() },
                                 isStarred = num in starredTeamNumbers,
                                 onBack = { navController.popBackStack() },
-                                onRetry = { viewModel.loadTeamDetail(s, num) },
+                                onRetry = { viewModel.loadTeamDetail(s, num, forceRefresh = true) },
                                 onToggleStar = viewModel::toggleStarTeam,
                                 onAnalyzeWithGemini = viewModel::analyzeCurrentTeam,
                                 onCompareTeam = { targetNum ->
@@ -472,7 +488,8 @@ private fun AuthenticatedShell(
                                     prefillNoteTeamNumber = tNum
                                     prefillNoteTeamName = tName
                                     navigateTopTab(ROUTE_NOTES)
-                                }
+                                },
+                                onAskCopilot = ::askCopilot
                             )
                         }
                     }

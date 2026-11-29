@@ -621,7 +621,7 @@ private fun ScoutingNoteEditorSheet(
     }
 }
 
-suspend fun decodeDownsampledBitmap(context: Context, uri: Uri, maxDim: Int = 1024): Bitmap? =
+suspend fun decodeDownsampledBitmap(context: Context, uri: Uri, maxDim: Int = 768): Bitmap? =
     withContext(Dispatchers.IO) {
         try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

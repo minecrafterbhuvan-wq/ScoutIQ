@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -27,6 +28,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -60,6 +62,7 @@ fun CompareScreen(
     teamBState: UiState<FtcTeamDetail>,
     verdictState: UiState<String>,
     onLoadTeam: (slot: Int, teamNumber: Int) -> Unit,
+    onSwapTeams: () -> Unit,
     onRunVerdict: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -98,7 +101,8 @@ fun CompareScreen(
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
                     value = inputA,
@@ -118,6 +122,21 @@ fun CompareScreen(
                         .weight(1f)
                         .testTag("compare_team_a_input")
                 )
+                IconButton(
+                    onClick = {
+                        val tmp = inputA
+                        inputA = inputB
+                        inputB = tmp
+                        onSwapTeams()
+                    },
+                    modifier = Modifier.size(48.dp).testTag("swap_compare_teams_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SwapHoriz,
+                        contentDescription = "Swap Team A and Team B",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
                 OutlinedTextField(
                     value = inputB,
                     onValueChange = { if (it.length <= 5 && it.all(Char::isDigit)) inputB = it },

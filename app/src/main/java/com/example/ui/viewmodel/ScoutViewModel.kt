@@ -23,6 +23,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -154,8 +155,15 @@ class ScoutViewModel(
     val chatError: StateFlow<String?> = _chatError.asStateFlow()
 
     private var eventsJob: Job? = null
+    private var eventDebounceJob: Job? = null
     private var teamsJob: Job? = null
+    private var teamDebounceJob: Job? = null
     private var chatJob: Job? = null
+    private var eventDetailJob: Job? = null
+    private var teamDetailJob: Job? = null
+
+    private val cachedEventDetails = mutableMapOf<String, FtcEventDetail>()
+    private val cachedTeamDetails = mutableMapOf<String, FtcTeamDetail>()
 
     init {
         refreshEvents()
@@ -171,9 +179,15 @@ class ScoutViewModel(
 
     fun updateEventQuery(query: String) {
         _eventSearchQuery.value = query
+        eventDebounceJob?.cancel()
+        eventDebounceJob = viewModelScope.launch {
+            delay(350L)
+            refreshEvents()
+        }
     }
 
     fun refreshEvents() {
+        eventDebounceJob?.cancel()
         eventsJob?.cancel()
         eventsJob = viewModelScope.launch {
             _eventsFeedState.value = UiState.Loading
@@ -189,23 +203,44 @@ class ScoutViewModel(
         }
     }
 
-    fun loadEventDetail(season: Int, eventCode: String) {
-        viewModelScope.launch {
-            _eventDetailState.value = UiState.Loading
+    fun loadEventDetail(season: Int, eventCode: String, forceRefresh: Boolean = false) {
+        val key = "${season}_$eventCode"
+        val cached = cachedEventDetails[key]
+        if (!forceRefresh && cached != null) {
+            _eventDetailState.value = UiState.Success(cached)
+            return
+        }
+        eventDetailJob?.cancel()
+        eventDetailJob = viewModelScope.launch {
+            if (cached == null) {
+                _eventDetailState.value = UiState.Loading
+            }
             _alliancePlanState.value = UiState.Idle
             val result = ftcScout.getEventDetail(season, eventCode)
             _eventDetailState.value = result.fold(
-                onSuccess = { UiState.Success(it) },
-                onFailure = { UiState.Error(it.localizedMessage ?: "Failed to load event $eventCode.") }
+                onSuccess = {
+                    cachedEventDetails[key] = it
+                    UiState.Success(it)
+                },
+                onFailure = {
+                    cached?.let { c -> UiState.Success(c) }
+                        ?: UiState.Error(it.localizedMessage ?: "Failed to load event $eventCode.")
+                }
             )
         }
     }
 
     fun updateTeamQuery(query: String) {
         _teamSearchQuery.value = query
+        teamDebounceJob?.cancel()
+        teamDebounceJob = viewModelScope.launch {
+            delay(350L)
+            searchTeams(query)
+        }
     }
 
     fun searchTeams(query: String = _teamSearchQuery.value) {
+        teamDebounceJob?.cancel()
         _teamSearchQuery.value = query
         teamsJob?.cancel()
         teamsJob = viewModelScope.launch {
@@ -222,14 +257,29 @@ class ScoutViewModel(
         }
     }
 
-    fun loadTeamDetail(season: Int, teamNumber: Int) {
-        viewModelScope.launch {
-            _teamDetailState.value = UiState.Loading
+    fun loadTeamDetail(season: Int, teamNumber: Int, forceRefresh: Boolean = false) {
+        val key = "${season}_$teamNumber"
+        val cached = cachedTeamDetails[key]
+        if (!forceRefresh && cached != null) {
+            _teamDetailState.value = UiState.Success(cached)
+            return
+        }
+        teamDetailJob?.cancel()
+        teamDetailJob = viewModelScope.launch {
+            if (cached == null) {
+                _teamDetailState.value = UiState.Loading
+            }
             _teamReportState.value = UiState.Idle
             val result = ftcScout.getTeamDetail(teamNumber, season)
             _teamDetailState.value = result.fold(
-                onSuccess = { UiState.Success(it) },
-                onFailure = { UiState.Error(it.localizedMessage ?: "Failed to load Team #$teamNumber.") }
+                onSuccess = {
+                    cachedTeamDetails[key] = it
+                    UiState.Success(it)
+                },
+                onFailure = {
+                    cached?.let { c -> UiState.Success(c) }
+                        ?: UiState.Error(it.localizedMessage ?: "Failed to load Team #$teamNumber.")
+                }
             )
         }
     }
@@ -370,16 +420,34 @@ class ScoutViewModel(
     }
 
     fun loadCompareTeam(slot: Int, teamNumber: Int) {
+        val season = _selectedSeason.value
+        val key = "${season}_$teamNumber"
+        val target = if (slot == 0) _compareTeamA else _compareTeamB
+        cachedTeamDetails[key]?.let { cached ->
+            target.value = UiState.Success(cached)
+            _compareVerdictState.value = UiState.Idle
+            return
+        }
         viewModelScope.launch {
-            val target = if (slot == 0) _compareTeamA else _compareTeamB
             target.value = UiState.Loading
             _compareVerdictState.value = UiState.Idle
-            val res = ftcScout.getTeamDetail(teamNumber, _selectedSeason.value)
+            val res = ftcScout.getTeamDetail(teamNumber, season)
             target.value = res.fold(
-                onSuccess = { UiState.Success(it) },
+                onSuccess = {
+                    cachedTeamDetails[key] = it
+                    UiState.Success(it)
+                },
                 onFailure = { UiState.Error(it.localizedMessage ?: "Team #$teamNumber not found.") }
             )
         }
+    }
+
+    fun swapCompareTeams() {
+        val a = _compareTeamA.value
+        val b = _compareTeamB.value
+        _compareTeamA.value = b
+        _compareTeamB.value = a
+        _compareVerdictState.value = UiState.Idle
     }
 
     fun runGeminiComparison() {
@@ -417,6 +485,27 @@ class ScoutViewModel(
 
     fun resetPhotoAnalysis() {
         _photoAnalysisState.value = UiState.Idle
+    }
+
+    fun cancelCopilotStream() {
+        chatJob?.cancel()
+        _isChatStreaming.value = false
+        _chatMessages.value = _chatMessages.value
+            .filterNot { it.isStreaming && it.text.isEmpty() }
+            .map { if (it.isStreaming) it.copy(isStreaming = false) else it }
+    }
+
+    fun clearCopilotChat() {
+        chatJob?.cancel()
+        _isChatStreaming.value = false
+        _chatError.value = null
+        _chatMessages.value = listOf(
+            ScoutChatMessage(
+                id = "welcome",
+                isUser = false,
+                text = "Welcome to ScoutIQ Copilot. Ask me about FTC team synergies, BIOBUZZ alliance picklists, OPR comparisons, or attach a robot photo for mechanical scouting."
+            )
+        )
     }
 
     fun sendCopilotMessage(userPrompt: String, attachedBitmap: Bitmap? = null, attachedUri: String? = null) {

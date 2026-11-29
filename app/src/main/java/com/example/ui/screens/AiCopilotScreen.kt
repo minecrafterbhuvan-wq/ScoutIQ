@@ -32,6 +32,8 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -74,6 +76,8 @@ fun AiCopilotScreen(
     starredTeamCount: Int,
     noteCount: Int,
     onSendMessage: (String, Bitmap?, String?) -> Unit,
+    onCancelStream: () -> Unit,
+    onClearChat: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -96,9 +100,10 @@ fun AiCopilotScreen(
         }
     }
 
-    LaunchedEffect(messages.size) {
+    val lastMsgLength = messages.lastOrNull()?.text?.length ?: 0
+    LaunchedEffect(messages.size, lastMsgLength) {
         if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
+            listState.scrollToItem(messages.lastIndex)
         }
     }
 
@@ -115,7 +120,7 @@ fun AiCopilotScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CyanElectric, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("ScoutIQ Gemini Copilot", style = MaterialTheme.typography.titleSmall)
@@ -130,6 +135,19 @@ fun AiCopilotScreen(
                         color = EmeraldLive,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
+                }
+                if (messages.size > 1) {
+                    IconButton(
+                        onClick = onClearChat,
+                        modifier = Modifier.size(36.dp).testTag("clear_copilot_chat_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DeleteSweep,
+                            contentDescription = "New Copilot conversation",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
@@ -301,25 +319,38 @@ fun AiCopilotScreen(
                         .testTag("copilot_input_field")
                 )
                 Spacer(Modifier.width(6.dp))
-                IconButton(
-                    onClick = {
-                        if (!isStreaming && (input.isNotBlank() || pendingBitmap != null)) {
-                            keyboard?.hide()
-                            onSendMessage(input, pendingBitmap, pendingImageUri?.toString())
-                            input = ""
-                            pendingImageUri = null
-                            pendingBitmap = null
-                        }
-                    },
-                    enabled = !isStreaming && (input.isNotBlank() || pendingBitmap != null),
-                    modifier = Modifier.size(48.dp).testTag("copilot_send_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Send",
-                        tint = if (!isStreaming && (input.isNotBlank() || pendingBitmap != null)) CyanElectric
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (isStreaming) {
+                    IconButton(
+                        onClick = onCancelStream,
+                        modifier = Modifier.size(48.dp).testTag("copilot_stop_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.StopCircle,
+                            contentDescription = "Stop generating",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = {
+                            if (input.isNotBlank() || pendingBitmap != null) {
+                                keyboard?.hide()
+                                onSendMessage(input, pendingBitmap, pendingImageUri?.toString())
+                                input = ""
+                                pendingImageUri = null
+                                pendingBitmap = null
+                            }
+                        },
+                        enabled = input.isNotBlank() || pendingBitmap != null,
+                        modifier = Modifier.size(48.dp).testTag("copilot_send_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send",
+                            tint = if (input.isNotBlank() || pendingBitmap != null) CyanElectric
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

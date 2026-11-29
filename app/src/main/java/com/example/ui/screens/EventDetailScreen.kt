@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SportsScore
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
@@ -87,6 +88,7 @@ fun EventDetailScreen(
     onTeamClick: (Int) -> Unit,
     onToggleStarTeam: (FtcTeamSummary, Int, Boolean) -> Unit,
     onGenerateAlliancePlan: (FtcEventDetail) -> Unit,
+    onAskCopilot: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -119,6 +121,16 @@ fun EventDetailScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = onRetry,
+                        modifier = Modifier.testTag("detail_refresh_event_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = "Refresh event data",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     if (detail != null) {
                         IconButton(
                             onClick = { onToggleTrack(detail.summary, isTracked) },
@@ -184,6 +196,18 @@ fun EventDetailScreen(
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
+                            IconButton(
+                                onClick = {
+                                    onAskCopilot("Give me a quick strategic breakdown and top alliance contenders for ${event.summary.name} (${event.summary.code}).")
+                                },
+                                modifier = Modifier.testTag("event_ask_copilot_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = "Ask Gemini Copilot about this event",
+                                    tint = CyanElectric
+                                )
+                            }
                             Button(
                                 onClick = {
                                     showAdvisorSheet = true

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddComment
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Button
@@ -77,6 +78,7 @@ fun TeamDetailScreen(
     onOpenEvent: (Int, String) -> Unit,
     onOpenTeam: (Int) -> Unit,
     onAddNoteForTeam: (Int, String) -> Unit,
+    onAskCopilot: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val detail = (teamDetailState as? UiState.Success)?.data
@@ -106,6 +108,16 @@ fun TeamDetailScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = onRetry,
+                        modifier = Modifier.testTag("detail_refresh_team_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = "Refresh team data",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     if (detail != null) {
                         IconButton(
                             onClick = { onToggleStar(detail.summary, season, isStarred) },
@@ -212,27 +224,42 @@ fun TeamDetailScreen(
                                 Spacer(Modifier.height(14.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     OutlinedButton(
                                         onClick = { onCompareTeam(summary.number) },
+                                        contentPadding = PaddingValues(horizontal = 10.dp),
                                         modifier = Modifier
                                             .weight(1f)
                                             .testTag("team_compare_button")
                                     ) {
-                                        Icon(Icons.Filled.CompareArrows, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Compare")
+                                        Icon(Icons.Filled.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Compare", maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            onAskCopilot("Analyze FTC Team #${summary.number} (${summary.name}) for Season $season — strengths, ideal partner, and how to beat them.")
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("team_ask_copilot_button")
+                                    ) {
+                                        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CyanElectric, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Ask AI", maxLines = 1)
                                     }
                                     Button(
                                         onClick = { onAddNoteForTeam(summary.number, summary.name) },
+                                        contentPadding = PaddingValues(horizontal = 10.dp),
                                         modifier = Modifier
                                             .weight(1f)
                                             .testTag("team_add_note_button")
                                     ) {
-                                        Icon(Icons.Filled.AddComment, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Scout Note")
+                                        Icon(Icons.Filled.AddComment, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Note", maxLines = 1)
                                     }
                                 }
                             }
