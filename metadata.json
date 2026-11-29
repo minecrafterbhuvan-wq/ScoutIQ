@@ -1,0 +1,6 @@
+{
+  "name": "ScoutIQ",
+  "description": "FTC competition tracker, live FTCScout analytics, pit and match scouting, and Gemini AI strategy insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">ScoutIQ</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="nav_events">Events</string>
+    <string name="nav_teams">Teams</string>
+    <string name="nav_compare">Compare</string>
+    <string name="nav_notes">Notes</string>
+    <string name="nav_copilot">Gemini AI</string>
+    <string name="auth_subtitle">Live FTCScout telemetry, competition tracking, and Gemini AI alliance intelligence.</string>
+    <string name="sign_out">Sign out</string>
+</resources>

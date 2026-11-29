@@ -1,0 +1,130 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Helpers ---
+    function isValidTrackedEvent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.season is int && data.season >= 2019 && data.season <= 2035 &&
+             data.eventCode is string && data.eventCode.size() >= 1 && data.eventCode.size() <= 32 &&
+             data.eventName is string && data.eventName.size() >= 1 && data.eventName.size() <= 160 &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 120)) &&
+             (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 40)) &&
+             (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 40)) &&
+             (!('eventType' in data) || (data.eventType is string && data.eventType.size() <= 40)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStarredTeam(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.teamNumber is int && data.teamNumber >= 1 && data.teamNumber <= 99999 &&
+             data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 120 &&
+             data.season is int && data.season >= 2019 && data.season <= 2035 &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 120)) &&
+             (!('totOpr' in data) || ((data.totOpr is number) && data.totOpr >= -500 && data.totOpr <= 2000)) &&
+             (!('autoOpr' in data) || ((data.autoOpr is number) && data.autoOpr >= -500 && data.autoOpr <= 2000)) &&
+             (!('dcOpr' in data) || ((data.dcOpr is number) && data.dcOpr >= -500 && data.dcOpr <= 2000)) &&
+             (!('egOpr' in data) || ((data.egOpr is number) && data.egOpr >= -500 && data.egOpr <= 2000)) &&
+             (!('totRank' in data) || (data.totRank is int && data.totRank >= 0 && data.totRank <= 50000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScoutingNote(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.teamNumber is int && data.teamNumber >= 1 && data.teamNumber <= 99999 &&
+             data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 120 &&
+             (!('eventCode' in data) || (data.eventCode is string && data.eventCode.size() <= 32)) &&
+             data.scoutingType is string && data.scoutingType in ['PIT', 'MATCH'] &&
+             data.drivetrain is string && data.drivetrain.size() >= 1 && data.drivetrain.size() <= 40 &&
+             (!('autoCapability' in data) || (data.autoCapability is string && data.autoCapability.size() <= 200)) &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.notes is string && data.notes.size() >= 1 && data.notes.size() <= 2000 &&
+             data.tags is list && data.tags.size() <= 8 && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 32)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- User-Scoped Subcollections ---
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /tracked_events/{eventKey} {
+        allow get: if isOwner(userId) && isValidId(eventKey);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(eventKey) &&
+                         incoming().keys().hasAll(['userId', 'season', 'eventCode', 'eventName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'season', 'eventCode', 'eventName', 'location', 'startDate', 'endDate', 'eventType', 'createdAt', 'updatedAt']) &&
+                         isValidTrackedEvent(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(eventKey) &&
+                         isValidTrackedEvent(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['season', 'eventCode', 'eventName', 'location', 'startDate', 'endDate', 'eventType', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(eventKey);
+      }
+
+      match /starred_teams/{teamKey} {
+        allow get: if isOwner(userId) && isValidId(teamKey);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(teamKey) &&
+                         incoming().keys().hasAll(['userId', 'teamNumber', 'teamName', 'season', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'teamNumber', 'teamName', 'location', 'season', 'totOpr', 'autoOpr', 'dcOpr', 'egOpr', 'totRank', 'createdAt', 'updatedAt']) &&
+                         isValidStarredTeam(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(teamKey) &&
+                         isValidStarredTeam(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['teamName', 'location', 'season', 'totOpr', 'autoOpr', 'dcOpr', 'egOpr', 'totRank', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(teamKey);
+      }
+
+      match /scouting_notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         incoming().keys().hasAll(['userId', 'teamNumber', 'teamName', 'scoutingType', 'drivetrain', 'rating', 'notes', 'tags', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'teamNumber', 'teamName', 'eventCode', 'scoutingType', 'drivetrain', 'autoCapability', 'rating', 'notes', 'tags', 'createdAt', 'updatedAt']) &&
+                         isValidScoutingNote(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         isValidScoutingNote(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['teamNumber', 'teamName', 'eventCode', 'scoutingType', 'drivetrain', 'autoCapability', 'rating', 'notes', 'tags', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+    }
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "entities": {
+    "TrackedEvent": {
+      "title": "TrackedEvent",
+      "description": "An FTC competition event pinned by a user for tracking schedule, rankings, and scouting.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "season": {
+          "type": "integer",
+          "description": "FTC season year (e.g. 2024, 2025, 2026)."
+        },
+        "eventCode": {
+          "type": "string",
+          "description": "Official FTC event code (e.g. USMOFL1)."
+        },
+        "eventName": {
+          "type": "string",
+          "description": "Display name of the FTC competition."
+        },
+        "location": {
+          "type": "string",
+          "description": "Optional city/state/country display string."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Optional ISO start date string."
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Optional ISO end date string."
+        },
+        "eventType": {
+          "type": "string",
+          "description": "Optional event type (Qualifier, Championship, Scrimmage, etc.)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "season", "eventCode", "eventName", "createdAt", "updatedAt"]
+    },
+    "StarredTeam": {
+      "title": "StarredTeam",
+      "description": "An FTC robotics team watchlisted by a user with cached FTCScout quickStats.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "teamNumber": {
+          "type": "integer",
+          "description": "Official FTC team number."
+        },
+        "teamName": {
+          "type": "string",
+          "description": "FTC team display name."
+        },
+        "location": {
+          "type": "string",
+          "description": "Optional team city/state/country."
+        },
+        "season": {
+          "type": "integer",
+          "description": "FTC season year for the cached stats."
+        },
+        "totOpr": {
+          "type": "number",
+          "description": "Optional Total OPR from FTCScout quickStats."
+        },
+        "autoOpr": {
+          "type": "number",
+          "description": "Optional Autonomous OPR."
+        },
+        "dcOpr": {
+          "type": "number",
+          "description": "Optional Driver-Controlled OPR."
+        },
+        "egOpr": {
+          "type": "number",
+          "description": "Optional Endgame OPR."
+        },
+        "totRank": {
+          "type": "integer",
+          "description": "Optional global OPR rank."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "teamNumber", "teamName", "season", "createdAt", "updatedAt"]
+    },
+    "ScoutingNote": {
+      "title": "ScoutingNote",
+      "description": "User-authored pit or match scouting observation for an FTC team.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "teamNumber": {
+          "type": "integer",
+          "description": "Target FTC team number."
+        },
+        "teamName": {
+          "type": "string",
+          "description": "Target FTC team name."
+        },
+        "eventCode": {
+          "type": "string",
+          "description": "Optional competition event code."
+        },
+        "scoutingType": {
+          "type": "string",
+          "enum": ["PIT", "MATCH"],
+          "description": "Whether the observation is from pit scouting or match scouting."
+        },
+        "drivetrain": {
+          "type": "string",
+          "description": "Drivetrain classification (e.g. Mecanum, Swerve, Tank, Six-Wheel)."
+        },
+        "autoCapability": {
+          "type": "string",
+          "description": "Optional autonomous capability summary."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Scout rating from 1 to 5."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Detailed scouting observations."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Bounded list of up to 8 capability tags."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "teamNumber", "teamName", "scoutingType", "drivetrain", "rating", "notes", "tags", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tracked_events/{eventKey}": {
+      "schema": { "$ref": "#/entities/TrackedEvent" },
+      "description": "User's pinned FTC competitions."
+    },
+    "/users/{userId}/starred_teams/{teamKey}": {
+      "schema": { "$ref": "#/entities/StarredTeam" },
+      "description": "User's watchlisted FTC teams."
+    },
+    "/users/{userId}/scouting_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/ScoutingNote" },
+      "description": "User's pit and match scouting observations."
+    }
+  }
+}
