@@ -557,7 +557,7 @@ private fun ScoutingNoteEditorSheet(
                 value = autoCap,
                 onValueChange = { autoCap = it },
                 label = { Text("Auto Capability") },
-                placeholder = { Text("e.g., 4-sample + park") },
+                placeholder = { Text("e.g., Pollen + Nectar auto, 2-cycle Garden") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -575,7 +575,7 @@ private fun ScoutingNoteEditorSheet(
                 value = tagsInput,
                 onValueChange = { tagsInput = it },
                 label = { Text("Tags (comma separated)") },
-                placeholder = { Text("Fast Cycle, High Ascent") },
+                placeholder = { Text("Pollen Intake, Hive Endgame") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )

@@ -6,6 +6,7 @@ data class FtcSeasonOption(
 )
 
 val FTC_SEASONS = listOf(
+    FtcSeasonOption(2026, "BIOBUZZ (2026-27)"),
     FtcSeasonOption(2025, "DECODE (2025-26)"),
     FtcSeasonOption(2024, "INTO THE DEEP (2024-25)"),
     FtcSeasonOption(2023, "CENTERSTAGE (2023-24)"),

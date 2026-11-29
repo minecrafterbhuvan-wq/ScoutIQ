@@ -87,19 +87,31 @@ class FtcScoutClient {
                 parseEventArray(arr, season)
             }
             if (gqlResult.isSuccess) {
-                return@withContext Result.success(sortEvents(gqlResult.getOrThrow()))
+                val gqlEvents = gqlResult.getOrThrow()
+                if (gqlEvents.isNotEmpty() || searchText.isNotBlank()) {
+                    return@withContext Result.success(sortEvents(gqlEvents))
+                }
+            } else {
+                Log.w(TAG, "GraphQL eventsSearch fallback to REST", gqlResult.exceptionOrNull())
             }
-            Log.w(TAG, "GraphQL eventsSearch fallback to REST", gqlResult.exceptionOrNull())
 
-            // REST v1 fallback
-            val urlBuilder = "$REST_BASE/events/search".toHttpUrl().newBuilder()
-                .addQueryParameter("season", season.toString())
-                .addQueryParameter("limit", limit.toString())
-            if (searchText.isNotBlank()) {
-                urlBuilder.addQueryParameter("searchText", searchText.trim())
+            // REST v1 fallback (also used if GraphQL returns empty default feed)
+            val restEvents = runCatching {
+                val urlBuilder = "$REST_BASE/events/search".toHttpUrl().newBuilder()
+                    .addQueryParameter("season", season.toString())
+                    .addQueryParameter("limit", limit.toString())
+                if (searchText.isNotBlank()) {
+                    urlBuilder.addQueryParameter("searchText", searchText.trim())
+                }
+                val arr = JSONArray(executeGet(urlBuilder.build().toString()))
+                parseEventArray(arr, season)
+            }.getOrElse { restErr ->
+                if (gqlResult.isSuccess) {
+                    return@withContext Result.success(sortEvents(gqlResult.getOrThrow()))
+                }
+                throw restErr
             }
-            val arr = JSONArray(executeGet(urlBuilder.build().toString()))
-            Result.success(sortEvents(parseEventArray(arr, season)))
+            Result.success(sortEvents(restEvents))
         } catch (e: Exception) {
             Log.e(TAG, "searchEvents failed", e)
             Result.failure(e)
@@ -137,66 +149,7 @@ class FtcScoutClient {
                                 name
                               }
                               stats {
-                                ... on TeamEventStats2025 {
-                                  rank
-                                  wins
-                                  losses
-                                  ties
-                                  rp
-                                  tb1
-                                  matchesPlayed
-                                  opr {
-                                    totPointsNp
-                                    autoPoints
-                                    dcPoints
-                                    egPoints
-                                  }
-                                }
-                                ... on TeamEventStats2024 {
-                                  rank
-                                  wins
-                                  losses
-                                  ties
-                                  rp
-                                  tb1
-                                  matchesPlayed
-                                  opr {
-                                    totPointsNp
-                                    autoPoints
-                                    dcPoints
-                                    egPoints
-                                  }
-                                }
-                                ... on TeamEventStats2023 {
-                                  rank
-                                  wins
-                                  losses
-                                  ties
-                                  rp
-                                  tb1
-                                  matchesPlayed
-                                  opr {
-                                    totPointsNp
-                                    autoPoints
-                                    dcPoints
-                                    egPoints
-                                  }
-                                }
-                                ... on TeamEventStats2022 {
-                                  rank
-                                  wins
-                                  losses
-                                  ties
-                                  rp
-                                  tb1
-                                  matchesPlayed
-                                  opr {
-                                    totPointsNp
-                                    autoPoints
-                                    dcPoints
-                                    egPoints
-                                  }
-                                }
+                                ${teamEventStatsFragments(season, includeExtras = true)}
                               }
                             }
                             matches {
@@ -211,22 +164,7 @@ class FtcScoutClient {
                                 teamNumber
                               }
                               scores {
-                                ... on MatchScores2025 {
-                                  red { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                  blue { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                }
-                                ... on MatchScores2024 {
-                                  red { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                  blue { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                }
-                                ... on MatchScores2023 {
-                                  red { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                  blue { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                }
-                                ... on MatchScores2022 {
-                                  red { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                  blue { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                }
+                                ${matchScoresFragments(season)}
                               }
                             }
                             awards {
@@ -441,22 +379,7 @@ class FtcScoutClient {
                                 }
                               }
                               stats {
-                                ... on TeamEventStats2025 {
-                                  rank wins losses ties
-                                  opr { totPointsNp autoPoints dcPoints egPoints }
-                                }
-                                ... on TeamEventStats2024 {
-                                  rank wins losses ties
-                                  opr { totPointsNp autoPoints dcPoints egPoints }
-                                }
-                                ... on TeamEventStats2023 {
-                                  rank wins losses ties
-                                  opr { totPointsNp autoPoints dcPoints egPoints }
-                                }
-                                ... on TeamEventStats2022 {
-                                  rank wins losses ties
-                                  opr { totPointsNp autoPoints dcPoints egPoints }
-                                }
+                                ${teamEventStatsFragments(season, includeExtras = false)}
                               }
                             }
                             awards(season: ${'$'}season) {
@@ -477,22 +400,7 @@ class FtcScoutClient {
                                   teamNumber
                                 }
                                 scores {
-                                  ... on MatchScores2025 {
-                                    red { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                    blue { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                  }
-                                  ... on MatchScores2024 {
-                                    red { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                    blue { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                  }
-                                  ... on MatchScores2023 {
-                                    red { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                    blue { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                  }
-                                  ... on MatchScores2022 {
-                                    red { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                    blue { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
-                                  }
+                                  ${matchScoresFragments(season)}
                                 }
                               }
                             }
@@ -645,10 +553,10 @@ class FtcScoutClient {
                 rp = stats?.optDoubleOrNull("rp"),
                 tbp = stats?.optDoubleOrNull("tb1") ?: stats?.optDoubleOrNull("tbp"),
                 matchesPlayed = stats?.optInt("matchesPlayed", 0) ?: 0,
-                totOpr = opr?.optDoubleOrNull("totPointsNp") ?: opr?.optDoubleOrNull("totPoints"),
-                autoOpr = opr?.optDoubleOrNull("autoPoints"),
-                dcOpr = opr?.optDoubleOrNull("dcPoints"),
-                egOpr = opr?.optDoubleOrNull("egPoints")
+                totOpr = opr?.extractOprMetric("totPointsNp", "totPoints", "tot"),
+                autoOpr = opr?.extractOprMetric("autoPoints", "auto"),
+                dcOpr = opr?.extractOprMetric("dcPoints", "dc"),
+                egOpr = opr?.extractOprMetric("egPoints", "eg")
             )
         }
         return list.sortedWith(
@@ -686,8 +594,8 @@ class FtcScoutClient {
                 scheduledStartTime = obj.optStringOrNull("scheduledStartTime"),
                 redTeams = redTeams,
                 blueTeams = blueTeams,
-                redScore = red?.optIntOrNull("totalPoints"),
-                blueScore = blue?.optIntOrNull("totalPoints"),
+                redScore = red?.optIntOrNull("totalPoints") ?: red?.optIntOrNull("totalPointsNp"),
+                blueScore = blue?.optIntOrNull("totalPoints") ?: blue?.optIntOrNull("totalPointsNp"),
                 redAuto = red?.optIntOrNull("autoPoints"),
                 redDc = red?.optIntOrNull("dcPoints"),
                 redEg = red?.optIntOrNull("egPoints"),
@@ -799,13 +707,54 @@ class FtcScoutClient {
                 wins = stats?.optInt("wins", 0) ?: 0,
                 losses = stats?.optInt("losses", 0) ?: 0,
                 ties = stats?.optInt("ties", 0) ?: 0,
-                totOpr = opr?.optDoubleOrNull("totPointsNp") ?: opr?.optDoubleOrNull("totPoints"),
-                autoOpr = opr?.optDoubleOrNull("autoPoints"),
-                dcOpr = opr?.optDoubleOrNull("dcPoints"),
-                egOpr = opr?.optDoubleOrNull("egPoints"),
+                totOpr = opr?.extractOprMetric("totPointsNp", "totPoints", "tot"),
+                autoOpr = opr?.extractOprMetric("autoPoints", "auto"),
+                dcOpr = opr?.extractOprMetric("dcPoints", "dc"),
+                egOpr = opr?.extractOprMetric("egPoints", "eg"),
                 awards = awardMap[code].orEmpty()
             )
         }.sortedByDescending { it.startDate }
+    }
+
+    private fun teamEventStatsFragments(season: Int, includeExtras: Boolean): String {
+        val seasonsToQuery = if (season in 2022..2026) {
+            listOf(season)
+        } else {
+            listOf(2026, 2025, 2024, 2023, 2022)
+        }
+        val extraFields = if (includeExtras) "rp tb1 matchesPlayed " else ""
+        return seasonsToQuery.joinToString("\n") { s ->
+            """
+            ... on TeamEventStats$s {
+              rank wins losses ties $extraFields
+              opr { totPointsNp autoPoints dcPoints egPoints }
+            }
+            """.trimIndent()
+        }
+    }
+
+    private fun matchScoresFragments(season: Int): String {
+        val seasonsToQuery = if (season in 2022..2026) {
+            listOf(season)
+        } else {
+            listOf(2026, 2025, 2024, 2023, 2022)
+        }
+        return seasonsToQuery.joinToString("\n") { s ->
+            """
+            ... on MatchScores$s {
+              red { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
+              blue { totalPoints autoPoints dcPoints egPoints penaltyPointsCommitted }
+            }
+            """.trimIndent()
+        }
+    }
+
+    private fun JSONObject.extractOprMetric(vararg keys: String): Double? {
+        for (key in keys) {
+            optDoubleOrNull(key)?.let { return it }
+            optJSONObject(key)?.optDoubleOrNull("value")?.let { return it }
+        }
+        return null
     }
 
     private fun formatAwardName(rawType: String, placement: Int?): String {

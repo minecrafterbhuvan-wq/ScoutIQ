@@ -50,7 +50,7 @@ class ScoutViewModel(
     private val currentUserId: String
 ) : ViewModel() {
 
-    private val _selectedSeason = MutableStateFlow(2025)
+    private val _selectedSeason = MutableStateFlow(2026)
     val selectedSeason: StateFlow<Int> = _selectedSeason.asStateFlow()
 
     private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)

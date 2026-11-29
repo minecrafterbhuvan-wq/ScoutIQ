@@ -143,10 +143,10 @@ fun AiCopilotScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf(
-                "Rank my starred teams for alliance selection",
-                "What auto strategies maximize consistency?",
-                "Summarize my scouting notes & top picks",
-                "How do I beat a high-cycle Mecanum robot?"
+                "Best BIOBUZZ alliance picks for my tracked event",
+                "What Pollen & Nectar auto strategies maximize consistency?",
+                "Summarize my scouting notes & top Hive endgame bots",
+                "How do I beat a high-cycle BIOBUZZ scorer?"
             ).forEach { prompt ->
                 AssistChip(
                     onClick = {

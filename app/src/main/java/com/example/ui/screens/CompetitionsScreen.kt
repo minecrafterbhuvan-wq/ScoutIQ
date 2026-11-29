@@ -42,6 +42,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +66,7 @@ import com.example.ui.components.EmptyTelemetryState
 import com.example.ui.components.ErrorTelemetryCard
 import com.example.ui.components.EventCard
 import com.example.ui.theme.CyanElectric
+import com.example.ui.theme.EmeraldLive
 import com.example.ui.theme.FirstGold
 import com.example.ui.viewmodel.UiState
 
@@ -83,6 +88,8 @@ fun CompetitionsScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val trackedList = (trackedEventsState as? UiState.Success)?.data.orEmpty()
     val trackedKeys = trackedList.map { "${it.season}_${it.eventCode}" }.toSet()
+    var liveOnly by remember { mutableStateOf(false) }
+    val activeSeasonName = FTC_SEASONS.firstOrNull { it.year == selectedSeason }?.name ?: "$selectedSeason"
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -130,7 +137,7 @@ fun CompetitionsScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Real-time schedules, OPR rankings & Gemini alliance plans",
+                        text = "$activeSeasonName live schedules, OPR & Gemini plans",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFCBD5E1)
                     )
@@ -327,19 +334,54 @@ fun CompetitionsScreen(
                 }
             }
             is UiState.Success -> {
-                val events = eventsFeedState.data
+                val allEvents = eventsFeedState.data
+                val liveCount = allEvents.count { it.ongoing || (it.started && !it.finished) }
+                val events = if (liveOnly) {
+                    allEvents.filter { it.ongoing || (it.started && !it.finished) }
+                } else {
+                    allEvents
+                }
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilterChip(
+                            selected = !liveOnly,
+                            onClick = { liveOnly = false },
+                            label = { Text("All Events (${allEvents.size})") },
+                            modifier = Modifier.testTag("filter_all_events_chip")
+                        )
+                        FilterChip(
+                            selected = liveOnly,
+                            onClick = { liveOnly = true },
+                            label = { Text("Live Now ($liveCount)") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = EmeraldLive.copy(alpha = 0.22f),
+                                selectedLabelColor = EmeraldLive
+                            ),
+                            modifier = Modifier.testTag("filter_live_events_chip")
+                        )
+                    }
+                }
                 if (events.isEmpty()) {
                     item {
                         EmptyTelemetryState(
                             icon = Icons.Filled.EmojiEvents,
-                            title = "No competitions found",
-                            subtitle = "Try another search term or switch the FTC season above."
+                            title = if (liveOnly) "No live competitions right now" else "No competitions found",
+                            subtitle = if (liveOnly) {
+                                "Switch to All Events or tap refresh to check for newly started $activeSeasonName tournaments."
+                            } else {
+                                "Try another search term or switch the FTC season above."
+                            }
                         )
                     }
                 } else {
                     item {
                         Text(
-                            text = "FTCScout Events (${events.size})",
+                            text = if (liveOnly) "Live $activeSeasonName Events (${events.size})"
+                            else "FTCScout Events (${events.size})",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )

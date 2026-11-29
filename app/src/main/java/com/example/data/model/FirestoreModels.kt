@@ -12,7 +12,7 @@ import com.google.firebase.firestore.ServerTimestamp
 data class TrackedEvent(
     @DocumentId val id: String = "",
     val userId: String = "",
-    val season: Long = 2025L,
+    val season: Long = 2026L,
     val eventCode: String = "",
     val eventName: String = "",
     val location: String? = null,
@@ -48,7 +48,7 @@ data class StarredTeam(
     val teamNumber: Long = 0L,
     val teamName: String = "",
     val location: String? = null,
-    val season: Long = 2025L,
+    val season: Long = 2026L,
     val totOpr: Double? = null,
     val autoOpr: Double? = null,
     val dcOpr: Double? = null,
